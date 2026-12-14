@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>每日记录</title>
+  <style>
+    :root {
+      --ink: #24374a;
+      --muted: #526675;
+      --blue: #305a78;
+      --paper: #fffefa;
+      --border: #d2dce2;
+      --wash: #e8f1f7;
+      --warm: #f7e8da;
+    }
+
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      padding: clamp(10px, 3vw, 28px);
+      background: #eff4f7;
+      color: var(--ink);
+      font: 15px/1.5 system-ui, sans-serif;
+    }
+    main { max-width: 840px; margin: auto }
+    h1, h2, p { margin: 0 }
+    h1 { color: var(--blue); font: 700 1.3rem Georgia, SimSun, serif }
+    h2 { font-size: 1rem }
+    button, input, textarea { font: inherit; color: inherit }
+    button, input:not([type="checkbox"]), textarea {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 5px 8px;
+    }
+    button { cursor: pointer }
+    button:disabled { cursor: default; opacity: .55 }
+    button[aria-pressed="true"] {
+      background: var(--wash);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+    [aria-invalid="true"] { border-color: #a2374d !important }
+    small, .muted { color: var(--muted) }
+    .row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
+    .between { justify-content: space-between }
+    output { color: var(--blue); font-weight: 700; font-variant-numeric: tabular-nums }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: clamp(12px, 3vw, 24px);
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(115deg, #e5eff6, #fff3e7);
+    }
+    .hero-copy {
+      position: relative;
+      isolation: isolate;
+      min-height: 145px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .date-line { gap: 10px }
+    .date-line time {
+      font: 600 clamp(1.5rem, 5vw, 3rem)/1.15 Georgia, SimSun, serif;
+      text-shadow: 0 0 8px #fffaf1;
+    }
+    .tag {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--warm);
+      color: #70452e;
+      font-size: .82rem;
+    }
+    .photo {
+      width: clamp(100px, 24vw, 168px);
+      aspect-ratio: 545 / 834;
+      align-self: center;
+      border-radius: 9px;
+      background-position: center 80%;
+      background-size: 100% auto;
+      background-repeat: no-repeat;
+    }
+    .cloud {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+    }
+    .cloud span {
+      position: absolute;
+      max-width: 75%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      opacity: .34;
+      font: 700 1rem/1.2 Georgia, SimSun, serif;
+    }
+
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+    .card { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper) }
+    .wide { grid-column: 1 / -1 }
+    .screen { background: var(--wash) }
+    summary { cursor: pointer; list-style: none }
+    summary::-webkit-details-marker { display: none }
+    .state summary strong, .icon { color: var(--blue) }
+    .state summary::after { content: "编辑"; color: var(--blue); font-size: .85rem }
+    .state[open] summary::after { content: "收起" }
+    .choices { margin: 8px 0 }
+    textarea { width: 100%; min-height: 62px; resize: vertical; margin-top: 4px }
+    .devices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px }
+    .devices label { display: grid; gap: 3px }
+    .devices input { width: 100%; min-width: 0 }
+    .items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 6px; margin-top: 8px }
+    .item { padding: 4px 6px; border-radius: 7px; background: #f3f6f8 }
+    .item input[type="number"] { width: 54px }
+    .quote-row { padding: 5px 0; border-top: 1px solid var(--border); flex-wrap: nowrap }
+    .quote-row span { overflow-wrap: anywhere }
+    .quote-row button { flex: none }
+    footer { margin-top: 10px }
+    #save { background: var(--blue); color: white; border-color: var(--blue) }
+
+    @media (max-width: 550px) {
+      .grid { grid-template-columns: 1fr }
+    }
+    @media (max-width: 400px) {
+      .devices { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="hero-copy">
+      <div id="cloud" class="cloud" aria-hidden="true"></div>
+      <h1>每日记录</h1>
+      <div class="row date-line">
+        <time id="date-display"></time>
+        <span id="weekday" class="tag"></span>
+      </div>
+      <div>累计记录 <output id="days">0</output> 天</div>
+      <nav id="navigation" class="row" aria-label="切换日期" inert>
+        <button id="previous" type="button" aria-label="上一天">‹</button>
+        <input id="date" type="date" aria-label="记录日期">
+        <button id="next" type="button" aria-label="下一天">›</button>
+        <button id="today" type="button">今天</button>
+      </nav>
+    </div>
+    <div id="photo" class="photo" aria-hidden="true" hidden></div>
+  </header>
+
+  <div id="content"></div>
+
+  <footer class="row between">
+    <p id="status" class="muted" role="status">正在读取 Notion…</p>
+    <button id="save" type="button" disabled>保存当天记录</button>
+  </footer>
+</main>
+
+<script>
+  // 填照片直链，留空则只显示渐变背景。
+  const PHOTO_URL = '';
+
+  const $ = id => document.getElementById(id);
+  const dateInput = $('date');
+  const content = $('content');
+  const status = $('status');
+  const saveButton = $('save');
+  const records = new Map();
+
+  const devices = ['手机', '电脑', '大我B751c', '大我B051c'];
+  const icons = new Map(Object.entries({
+    开心: '☀︎', 不错: '✿', 平静: '≈', 低落: '☂︎', 烦躁: 'ϟ', 焦虑: '⋯',
+    精力充沛: '✦', 平稳: '◐', 疲惫: '☁︎'
+  }));
+  const colors = ['#3e607d', '#995a3b', '#526c64', '#6b5978', '#8a684b'];
+  const quoteColors = new Map();
+  const slots = [
+    [45, 1, -9, 24], [20, 14, 4, 15], [56, 25, 8, 20], [35, 42, -6, 27],
+    [59, 57, -12, 18], [20, 70, 5, 18], [46, 82, 7, 25], [28, 91, -4, 15]
+  ];
+
+  let fields = { moods: [], energies: [], habits: [], scores: [] };
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+  }
+
+  function dateKey(date) {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return date.getFullYear() + '-' + month + '-' + day;
+  }
+
+  function currentRecord() {
+    if (!records.has(dateInput.value)) {
+      records.set(dateInput.value, {
+        心情: [], 精力: [], 心情随记: '', 精力说明: '',
+        语录: '', 置顶语录: [], times: {}, habits: {}, scores: {}
+      });
+    }
+    return records.get(dateInput.value);
+  }
+
+  function itemName(name) {
+    return escapeHtml(name.slice(name.indexOf('-') + 1).trim());
+  }
+
+  function quoteLines(value) {
+    return [...new Set(value.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
+  }
+
+  function screenTotal(data) {
+    const values = Object.values(data.times);
+    if (!values.length) return '—';
+    const minutes = values.reduce((sum, value) => sum + value, 0);
+    return minutes < 60 ? `${minutes} 分钟` : `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分钟`;
+  }
+
+  function average(data) {
+    const values = fields.scores.map(name => data.scores[name]).filter(Number.isFinite);
+    if (!values.length) return '平均 — / 5';
+    const value = values.reduce((sum, score) => sum + score, 0) / values.length;
+    return `平均 ${Number(value.toFixed(2))} / 5`;
+  }
+
+  function completed(data) {
+    return `${fields.habits.filter(name => data.habits[name]).length} / ${fields.habits.length}`;
+  }
+
+  function renderHeader() {
+    const date = new Date(dateInput.value + 'T12:00:00');
+    $('date-display').dateTime = dateInput.value;
+    $('date-display').textContent = `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+    $('weekday').textContent = '星期' + '日一二三四五六'[date.getDay()];
+
+    $('days').textContent = [...records.values()].filter(data =>
+      data.心情.length || data.精力.length ||
+      data.心情随记.trim() || data.精力说明.trim() || data.语录.trim() ||
+      Object.keys(data.times).length ||
+      Object.values(data.habits).some(Boolean) ||
+      Object.values(data.scores).some(Number.isFinite)
+    ).length;
+
+    const pinned = [...new Set(
+      [...records.entries()]
+        .sort(([a], [b]) => b.localeCompare(a))
+        .flatMap(([, data]) => data.置顶语录)
+    )];
+
+    $('cloud').innerHTML = pinned.slice(0, slots.length).map((line, index) => {
+      const [x, y, angle, size] = slots[index];
+      if (!quoteColors.has(line)) {
+        quoteColors.set(line, colors[Math.floor(Math.random() * colors.length)]);
+      }
+      return `<span style="left:${x}%;top:${y}%;transform:translateX(-25%) rotate(${angle}deg);font-size:${size}px;color:${quoteColors.get(line)}">${escapeHtml(line)}</span>`;
+    }).join('');
+  }
+
+  function stateTags(data, name) {
+    return data[name].length
+      ? data[name].map(choice => `<span class="tag">${icons.get(choice) || '·'} ${escapeHtml(choice)}</span>`).join(' ')
+      : `<small>选择${name}</small>`;
+  }
+
+  function stateCard(data, name, symbol, options, note) {
+    const choices = options.map(choice => `
+      <button type="button" data-state="${name}" data-choice="${escapeHtml(choice)}"
+        aria-pressed="${data[name].includes(choice)}">${icons.get(choice) || '·'} ${escapeHtml(choice)}</button>
+    `).join('');
+    return `
+      <details class="card state">
+        <summary class="row between">
+          <strong>${symbol} ${name}</strong>
+          <span class="selected">${stateTags(data, name)}</span>
+        </summary>
+        <div class="row choices">${choices || '<small>可在 Notion 添加选项</small>'}</div>
+        <label><small>${note}</small>
+          <textarea data-note="${note}" maxlength="18000">${escapeHtml(data[note])}</textarea>
+        </label>
+      </details>`;
+  }
+
+  function quoteButtons(data) {
+    return quoteLines(data.语录).map((line, index) => {
+      const pinned = data.置顶语录.includes(line);
+      return `<div class="row between quote-row">
+        <span>${escapeHtml(line)}</span>
+        <button type="button" data-pin="${index}" aria-pressed="${pinned}">${pinned ? '取消置顶' : '置顶'}</button>
+      </div>`;
+    }).join('');
+  }
+
+  function displayTime(minutes) {
+    return minutes === undefined ? '' : `${Math.floor(minutes / 60)} ${String(minutes % 60).padStart(2, '0')}`;
+  }
+
+  function render() {
+    const data = currentRecord();
+    renderHeader();
+
+    const deviceInputs = devices.map(name => `
+      <label><small>${name}</small>
+        <input type="text" maxlength="5" autocomplete="off" data-device="${name}"
+          placeholder="例 1 34" value="${displayTime(data.times[name])}">
+      </label>`).join('');
+
+    const habits = fields.habits.map(name => `
+      <label class="row between item"><span>${itemName(name)}</span>
+        <input type="checkbox" data-habit="${escapeHtml(name)}" ${data.habits[name] ? 'checked' : ''}>
+      </label>`).join('');
+
+    const scores = fields.scores.map(name => `
+      <label class="row between item"><span>${itemName(name)}</span>
+        <input type="number" inputmode="numeric" min="0" max="5" step="1"
+          data-score="${escapeHtml(name)}" placeholder="—" value="${escapeHtml(data.scores[name])}">
+      </label>`).join('');
+
+    content.innerHTML = `
+      <div class="grid">
+        ${stateCard(data, '心情', '☾', fields.moods, '心情随记')}
+        ${stateCard(data, '精力', '✧', fields.energies, '精力说明')}
+        <section class="card wide screen">
+          <div class="row between"><h2>▣ 屏幕总时长</h2><output id="total">${screenTotal(data)}</output></div>
+          <div class="devices">${deviceInputs}</div>
+        </section>
+        <section class="card">
+          <div class="row between"><h2>✓ 每日必做</h2><output id="completed">${completed(data)}</output></div>
+          <div class="items">${habits || '<small>还没有必做项目</small>'}</div>
+        </section>
+        <section class="card">
+          <div class="row between"><h2>☆ 每日评分</h2><output id="average" aria-live="polite">${average(data)}</output></div>
+          <div class="items">${scores || '<small>还没有评分项目</small>'}</div>
+        </section>
+        <details class="card wide">
+          <summary class="row between"><h2>❝ 语录</h2><small>一行一句</small></summary>
+          <textarea data-note="语录" aria-label="语录" maxlength="18000" placeholder="把想留住的话写在这里">${escapeHtml(data.语录)}</textarea>
+          <div id="quote-buttons">${quoteButtons(data)}</div>
+        </details>
+      </div>`;
+  }
+
+  function markEdited() {
+    status.textContent = '点击保存写入 Notion';
+    renderHeader();
+  }
+
+  content.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const { state, choice, pin } = button.dataset;
+    const data = currentRecord();
+
+    if (state) {
+      const selected = data[state];
+      const index = selected.indexOf(choice);
+      if (index < 0) selected.push(choice);
+      else selected.splice(index, 1);
+      button.setAttribute('aria-pressed', String(index < 0));
+      button.closest('details').querySelector('.selected').innerHTML = stateTags(data, state);
+    } else if (pin !== undefined) {
+      const line = quoteLines(data.语录)[Number(pin)];
+      if (!line) return;
+      const index = data.置顶语录.indexOf(line);
+      if (index < 0) data.置顶语录.push(line);
+      else data.置顶语录.splice(index, 1);
+      button.setAttribute('aria-pressed', String(index < 0));
+      button.textContent = index < 0 ? '取消置顶' : '置顶';
+    } else {
+      return;
+    }
+
+    markEdited();
+  });
+
+  content.addEventListener('input', event => {
+    const input = event.target;
+    const { note, habit, score } = input.dataset;
+    const data = currentRecord();
+
+    if (note) {
+      data[note] = input.value;
+      if (note === '语录') {
+        const lines = quoteLines(data.语录);
+        data.置顶语录 = data.置顶语录.filter(line => lines.includes(line));
+        $('quote-buttons').innerHTML = quoteButtons(data);
+      }
+    } else if (habit) {
+      data.habits[habit] = input.checked;
+      $('completed').textContent = completed(data);
+    } else if (score) {
+      if (!input.validity.valid) {
+        input.setAttribute('aria-invalid', 'true');
+        status.textContent = '评分请输入 0–5 之间的整数。';
+        return;
+      }
+      input.removeAttribute('aria-invalid');
+      data.scores[score] = input.value === '' ? null : Number(input.value);
+      $('average').textContent = average(data);
+    } else {
+      return;
+    }
+
+    markEdited();
+  });
+
+  content.addEventListener('change', event => {
+    const input = event.target;
+    const name = input.dataset.device;
+    if (!name) return;
+    const value = input.value.trim();
+    const match = /^(\d{1,2})\s+([0-5]\d)$/.exec(value);
+    const minutes = match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+
+    if (value && (!Number.isFinite(minutes) || minutes > 1440)) {
+      input.setAttribute('aria-invalid', 'true');
+      status.textContent = '请按「小时 分钟」填写，例如 1 34，分钟为 00–59。';
+      return;
+    }
+
+    input.removeAttribute('aria-invalid');
+    const data = currentRecord();
+    if (value) data.times[name] = minutes;
+    else delete data.times[name];
+    input.value = displayTime(data.times[name]);
+    $('total').textContent = screenTotal(data);
+    markEdited();
+  });
+
+  function moveDate(offset) {
+    const date = new Date(dateInput.value + 'T12:00:00');
+    date.setDate(date.getDate() + offset);
+    dateInput.value = dateKey(date);
+    render();
+  }
+
+  $('previous').addEventListener('click', () => moveDate(-1));
+  $('next').addEventListener('click', () => moveDate(1));
+  $('today').addEventListener('click', () => {
+    dateInput.value = dateKey(new Date());
+    render();
+  });
+  dateInput.addEventListener('change', () => {
+    if (!dateInput.value) dateInput.value = dateKey(new Date());
+    render();
+  });
+
+  async function api(options) {
+    const response = await fetch('/api/notion', options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `接口请求失败（${response.status}）`);
+    return data;
+  }
+
+  saveButton.addEventListener('click', async () => {
+    const invalid = content.querySelector('[aria-invalid="true"]');
+    if (invalid) {
+      status.textContent = '请先修正标出的输入框。';
+      invalid.focus();
+      return;
+    }
+
+    const date = dateInput.value;
+    const record = currentRecord();
+    saveButton.disabled = true;
+    content.inert = true;
+    $('navigation').inert = true;
+    status.textContent = '正在保存…';
+
+    try {
+      await api({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date, record })
+      });
+      status.textContent = `已保存 ${date}`;
+    } catch (error) {
+      status.textContent = `保存失败 · ${error.message}`;
+    } finally {
+      saveButton.disabled = false;
+      content.inert = false;
+      $('navigation').inert = false;
+    }
+  });
+
+  async function start() {
+    dateInput.value = dateKey(new Date());
+    renderHeader();
+
+    if (PHOTO_URL) {
+      $('photo').style.backgroundImage = `url(${JSON.stringify(PHOTO_URL)})`;
+      $('photo').hidden = false;
+    }
+
+    try {
+      const data = await api();
+      fields = data.fields;
+      for (const [date, record] of Object.entries(data.records)) {
+        records.set(date, record);
+      }
+      render();
+      $('navigation').inert = false;
+      saveButton.disabled = false;
+      status.textContent = '点击保存写入 Notion';
+    } catch (error) {
+      status.textContent = `读取失败 · ${error.message}`;
+    }
+  }
+
+  start();
+</script>
+</body>
+</html>
