@@ -70,7 +70,7 @@
   let moods=[],energies=[],habits=[],scores=[];
   const icons={'心情':'☾','精力':'✧','开心':'☀︎','不错':'✿','平静':'≈','低落':'☂︎','烦躁':'ϟ','焦虑':'⋯','精力充沛':'✦','平稳':'◐','疲惫':'☁︎'};
   const icon=symbol=>'<span class="dc-icon" aria-hidden="true">'+(symbol??'·')+'</span>';
-  const devices=['手机','电脑','大我B751c','大我B051c'];
+  const devices=['手机','电脑','大我B751c','大我B1051c'];
   const records=new Map();
   const dateKey=date=>[date.getFullYear(),date.getMonth()+1,date.getDate()].map((part,index)=>String(part).padStart(index===0?4:2,'0')).join('-');
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
