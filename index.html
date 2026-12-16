@@ -67,7 +67,7 @@
   const dateInput=root.querySelector('#dc-date');
   const content=root.querySelector('#dc-content');
   const status=root.querySelector('#dc-status');
-  let moods=[],energies=[],habits=[],scores=[];
+  let moods=[],energies=[],habits=[],scores=[],diaryEnabled=false;
   const icons={'心情':'☾','精力':'✧','开心':'☀︎','不错':'✿','平静':'≈','低落':'☂︎','烦躁':'ϟ','焦虑':'⋯','精力充沛':'✦','平稳':'◐','疲惫':'☁︎'};
   const icon=symbol=>'<span class="dc-icon" aria-hidden="true">'+(symbol??'·')+'</span>';
   const devices=['手机','电脑','大我B751c','大我B1051c'];
@@ -80,10 +80,11 @@
     if(!values.length) return '平均 — / 5';
     return '平均 '+(values.reduce((sum,value)=>sum+value,0)/values.length).toFixed(2).replace(/\.?0+$/,'')+' / 5';
   }
-  dateInput.value=dateKey(new Date());
+  let selectedDate=dateKey(new Date());
+  dateInput.value=selectedDate;
   function record() {
-    if(!records.has(dateInput.value)) records.set(dateInput.value,{心情:[],精力:[],心情随记:'',精力说明:'',语录:'',置顶语录:[],times:{},habits:{},scores:{}});
-    return records.get(dateInput.value);
+    if(!records.has(selectedDate)) records.set(selectedDate,{心情:[],精力:[],心情随记:'',精力说明:'',日记:'',语录:'',置顶语录:[],times:{},habits:{},scores:{}});
+    return records.get(selectedDate);
   }
   const quoteLines=value=>[...new Set(value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean))];
   const quoteColors=['#3e607d','#995a3b','#526c64','#6b5978','#8a684b'];
@@ -101,7 +102,7 @@
   function updateHeader() {
     const days=[...records.values()];
     root.querySelector('#dc-record-days').textContent=days.filter(day=>
-      day.心情.length||day.精力.length||day.心情随记.trim()||day.精力说明.trim()||day.语录.trim()||
+      day.心情.length||day.精力.length||day.心情随记.trim()||day.精力说明.trim()||day.日记?.trim()||day.语录.trim()||
       Object.keys(day.times).length||Object.values(day.habits).some(Boolean)||Object.keys(day.scores).length
     ).length;
     const phrases=[...new Set([...records.entries()].sort(([a],[b])=>b.localeCompare(a)).flatMap(([,day])=>day.置顶语录))];
@@ -133,9 +134,9 @@
       '</div><label><small>'+label+'</small><textarea data-note="'+note+'" placeholder="'+example+'">'+escape(data[note])+'</textarea></label></details>';
   }
   function render() {
-    const date=new Date(dateInput.value+'T12:00:00');
+    const date=new Date(selectedDate+'T12:00:00');
     const dateDisplay=root.querySelector('#dc-date-display');
-    dateDisplay.dateTime=dateInput.value;
+    dateDisplay.dateTime=selectedDate;
     dateDisplay.textContent=(date.getMonth()+1)+' 月 '+date.getDate()+' 日';
     root.querySelector('#dc-weekday').textContent='星期'+'日一二三四五六'[date.getDay()];
     const data=record();
@@ -145,11 +146,14 @@
       stateCard('精力',energies,'精力说明','精力说明','今天哪些事影响了精力？',data)+
       '<section class="dc-card dc-screen"><div class="dc-row"><h3>'+icon('▣')+'屏幕总时长</h3><output id="dc-total" aria-live="polite">'+total(data.times)+'</output></div>'+
       '<div class="dc-devices">'+devices.map(device=>'<label><small>'+device+'</small><input type="text" maxlength="5" autocomplete="off" data-device="'+device+'" placeholder="例 1 34" value="'+(data.times[device]===undefined?'':displayTime(data.times[device]))+'"></label>').join('')+'</div></section>'+
+      '<section class="dc-card dc-screen"><label for="dc-diary"><strong>日记</strong></label>'+
+      (diaryEnabled?'<textarea id="dc-diary" data-note="日记" maxlength="18000" rows="5" placeholder="今天想记些什么？">'+escape(data.日记)+'</textarea>':
+      '<p class="dc-muted">在 Notion 添加「日记」文本属性后，刷新即可填写。</p>')+'</section>'+
+      '<details class="dc-card dc-state dc-screen"><summary><h3>'+icon('❝')+'语录</h3><span class="dc-muted">一行一句</span></summary><textarea aria-label="语录" data-note="语录" placeholder="把想留住的话写在这里">'+escape(data.语录)+'</textarea><div id="dc-quote-buttons">'+quoteButtons(data)+'</div></details>'+
       '<section class="dc-card"><div class="dc-row"><h3>'+icon('✓')+'每日必做</h3><output id="dc-completed">'+Object.values(data.habits).filter(Boolean).length+' / '+habits.length+'</output></div>'+
       '<div class="dc-items">'+(habits.map(name=>'<label class="dc-item"><span>'+itemName(name)+'</span><input type="checkbox" data-habit="'+escape(name)+'" '+(data.habits[name]?'checked':'')+'></label>').join('')||'<p class="dc-muted">还没有必做项目</p>')+'</div></section>'+
       '<section class="dc-card"><div class="dc-row"><h3>'+icon('☆')+'每日评分</h3><output id="dc-average" aria-live="polite">'+average(data)+'</output></div><div class="dc-items">'+
-      (scores.map(name=>'<label class="dc-item"><span>'+itemName(name)+'</span><input type="number" inputmode="numeric" data-score="'+escape(name)+'" min="0" max="5" step="1" placeholder="—" value="'+(data.scores[name]??'')+'"></label>').join('')||'<p class="dc-muted">还没有评分项目</p>')+'</div></section>'+
-      '<details class="dc-card dc-state dc-screen"><summary><h3>'+icon('❝')+'语录</h3><span class="dc-muted">一行一句</span></summary><textarea aria-label="语录" data-note="语录" placeholder="把想留住的话写在这里">'+escape(data.语录)+'</textarea><div id="dc-quote-buttons">'+quoteButtons(data)+'</div></details></div>';
+      (scores.map(name=>'<label class="dc-item"><span>'+itemName(name)+'</span><input type="number" inputmode="numeric" data-score="'+escape(name)+'" min="0" max="5" step="1" placeholder="—" value="'+(data.scores[name]??'')+'"></label>').join('')||'<p class="dc-muted">还没有评分项目</p>')+'</div></section>'+'</div>';
   }
   root.addEventListener('click',event=>{
     const button=event.target.closest('button');
@@ -172,18 +176,24 @@
       button.closest('details').querySelector('.dc-selected').innerHTML=stateTags(selected,state);
       updateHeader();
     }else if(shift){
-      const date=new Date(dateInput.value+'T12:00:00');
+      const date=new Date(selectedDate+'T12:00:00');
       date.setDate(date.getDate()+Number(shift));
-      dateInput.value=dateKey(date);
-      render();
+      selectDate(dateKey(date));
     }else if(button.hasAttribute('data-today')){
-      dateInput.value=dateKey(new Date());
-      render();
+      selectDate(dateKey(new Date()));
     }
   });
-  dateInput.addEventListener('change',()=>{
-    if(!dateInput.value) dateInput.value=dateKey(new Date());
+  function selectDate(value) {
+    dateInput.value=value;
+    if(value===selectedDate) return;
+    selectedDate=value;
     render();
+  }
+  dateInput.addEventListener('input',()=>{
+    if(dateInput.value && dateInput.validity.valid) selectDate(dateInput.value);
+  });
+  dateInput.addEventListener('change',()=>{
+    selectDate(dateInput.value && dateInput.validity.valid ? dateInput.value : selectedDate);
   });
   content.addEventListener('input',event=>{
     const field=event.target;
@@ -243,32 +253,33 @@
     if(!response.ok) throw new Error(data.error||'接口请求失败（'+response.status+'）');
     return data;
   }
-  root.querySelector('.dc-head nav').inert=true;
+  content.inert=true;
+  render();
   save.addEventListener('click',async()=>{
     if(content.querySelector('[aria-invalid="true"]')){
       status.textContent='请先修正标出的输入框。';
       return;
     }
-    const date=dateInput.value;
+    const date=selectedDate;
     save.disabled=true;
     content.inert=true;
     root.querySelector('.dc-head nav').inert=true;
     status.textContent='正在保存…';
     try{
-      await api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,record:record()})});
+      await api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,record:{...record(),日记:diaryEnabled?record().日记:undefined}})});
       status.textContent='已保存 '+date;
     }catch(error){status.textContent='保存失败 · '+error.message;}
     finally{save.disabled=false;content.inert=false;root.querySelector('.dc-head nav').inert=false;}
   });
   api().then(({fields,records:saved})=>{
     ({moods,energies,habits,scores}=fields);
+    diaryEnabled=fields.diaryEnabled===true;
     for(const [date,data] of Object.entries(saved)) records.set(date,data);
     render();
-    root.querySelector('.dc-head nav').inert=false;
+    content.inert=false;
     save.disabled=false;
     status.textContent='点击保存写入 Notion';
   }).catch(error=>{status.textContent='读取失败 · '+error.message;});
 })();
 </script>
 </main></body></html>
-
