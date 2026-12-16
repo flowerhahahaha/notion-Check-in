@@ -1,4 +1,4 @@
-const deviceNames = ['手机', '电脑', '大我B751c', '大我B1051c'];
+const deviceNames = ['手机', '电脑', '大我B751c', '大我B051c'];
 const notes = ['心情随记', '精力说明', '语录'];
 const states = ['心情', '精力'];
 const lines = value => [...new Set(value.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
@@ -39,6 +39,7 @@ function schema(properties) {
     .filter(name => name.startsWith(prefix) && name.slice(prefix.length).trim() && properties[name].type === type)
     .sort((a, b) => a.localeCompare(b, 'zh-CN', { numeric: true }));
   return {
+    diaryEnabled: properties.日记?.type === 'rich_text',
     habits: fields('每日必做-', 'checkbox'), scores: fields('每日评分-', 'number'),
     moods: properties.心情.multi_select.options.map(option => option.name),
     energies: properties.精力.multi_select.options.map(option => option.name),
@@ -67,6 +68,7 @@ function read(p, fields) {
   return {
     ...Object.fromEntries(states.map(name => [name, (p[name]?.multi_select ?? []).map(option => option.name)])),
     ...Object.fromEntries(notes.map(name => [name, text(p[name])])),
+    日记: fields.diaryEnabled ? text(p.日记) : '',
     置顶语录: lines(text(p.置顶语录)),
     times: numbers(deviceNames, '停留时间-'),
     habits: Object.fromEntries(fields.habits.map(name => [name, p[name]?.checkbox === true])),
@@ -85,6 +87,11 @@ function write(date, record, fields) {
     const value = record[name];
     if (typeof value !== 'string' || value.length > 18000) throw new Error(name + '最多可填写 18000 字符。');
     props[name] = rich(value);
+  }
+  if (record.日记 !== undefined) {
+    if (!fields.diaryEnabled) throw new Error('请先在 Notion 添加「日记」文本属性，然后刷新页面。');
+    if (typeof record.日记 !== 'string' || record.日记.length > 18000) throw new Error('日记最多可填写 18000 字符。');
+    props.日记 = rich(record.日记);
   }
   const quoteLines = lines(record.语录);
   const pinned = Array.isArray(record.置顶语录) ? [...new Set(record.置顶语录)].filter(line => quoteLines.includes(line)) : [];
