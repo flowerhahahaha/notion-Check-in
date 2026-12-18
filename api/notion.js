@@ -1,4 +1,4 @@
-const deviceNames = ['手机', '电脑', '大我B751c', '大我B1051c'];
+const deviceNames = ['手机', '电脑', '大我B751c', '大我B051c'];
 const notes = ['心情随记', '精力说明', '语录'];
 const states = ['心情', '精力'];
 const lines = value => [...new Set(value.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
@@ -41,6 +41,7 @@ function schema(properties) {
   return {
     diaryEnabled: properties.日记?.type === 'rich_text',
     habits: fields('每日必做-', 'checkbox'), scores: fields('每日评分-', 'number'),
+    habitTimeFields: fields('每日必做-', 'checkbox').filter(name => properties['每日必做用时-' + name.slice('每日必做-'.length)]?.type === 'number'),
     moods: properties.心情.multi_select.options.map(option => option.name),
     energies: properties.精力.multi_select.options.map(option => option.name),
   };
@@ -72,6 +73,10 @@ function read(p, fields) {
     置顶语录: lines(text(p.置顶语录)),
     times: numbers(deviceNames, '停留时间-'),
     habits: Object.fromEntries(fields.habits.map(name => [name, p[name]?.checkbox === true])),
+    habitTimes: Object.fromEntries(fields.habitTimeFields.flatMap(name => {
+      const value = p['每日必做用时-' + name.slice('每日必做-'.length)]?.number;
+      return typeof value === 'number' ? [[name, value]] : [];
+    })),
     scores: numbers(fields.scores),
   };
 }
@@ -105,6 +110,13 @@ function write(date, record, fields) {
       if (!prefix && value === undefined) continue;
       if (value != null && (!Number.isInteger(value) || value < 0 || value > max)) throw new Error(name + '的数字超出范围。');
       props[prefix + name] = { number: value ?? null };
+    }
+  }
+  if (record.habitTimes && typeof record.habitTimes === 'object') {
+    for (const name of fields.habitTimeFields) {
+      const value = record.habitTimes[name];
+      if (value != null && (!Number.isInteger(value) || value < 0 || value > 1440)) throw new Error(name + '用时必须是 0–1440 分钟。');
+      props['每日必做用时-' + name.slice('每日必做-'.length)] = { number: value ?? null };
     }
   }
   return props;
