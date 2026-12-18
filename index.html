@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>每日记录</title><style>body{margin:0;padding:clamp(8px,3vw,24px);background:#edf2f6}main{max-width:840px;margin:auto}</style></head><body><main><style>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>每日记录</title><style>body{margin:0;padding:clamp(8px,3vw,24px);background:#edf2f6}main{max-width:840px;margin:auto}</style><style>#daily-checkin .dc-habit-grid{display:grid;gap:6px;margin:9px 0}#daily-checkin .dc-habit-row{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:34px;padding:3px 6px;border-radius:6px;background:var(--bg)}#daily-checkin .dc-habit-check{display:flex;align-items:center;gap:7px;min-width:0}#daily-checkin .dc-habit-check span{overflow-wrap:anywhere}#daily-checkin .dc-habit-time{width:72px;text-align:center;flex:none;font-variant-numeric:tabular-nums;padding:4px 3px}</style></head><body><main><style>
 #daily-checkin{color-scheme:light dark;--ink:light-dark(#1e3834,#edf6f1);--muted:light-dark(#53655e,#acc5bb);--paper:light-dark(#fffefa,#1c302b);--bg:light-dark(#f5f2e9,#152723);--line:light-dark(#dadfd3,#3f5850);--accent:light-dark(#245e54,#a8decf);--tint:light-dark(#e4eee6,#25453d);font:15px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg);padding:clamp(12px,3vw,27px);border:1px solid var(--line);border-radius:18px}
 #daily-checkin *{box-sizing:border-box}
 #daily-checkin :is(h2,h3,p){margin:0}
@@ -67,7 +67,7 @@
   const dateInput=root.querySelector('#dc-date');
   const content=root.querySelector('#dc-content');
   const status=root.querySelector('#dc-status');
-  let moods=[],energies=[],habits=[],scores=[],diaryEnabled=false;
+  let moods=[],energies=[],habits=[],scores=[],habitTimeFields=[],diaryEnabled=false;
   const icons={'心情':'☾','精力':'✧','开心':'☀︎','不错':'✿','平静':'≈','低落':'☂︎','烦躁':'ϟ','焦虑':'⋯','精力充沛':'✦','平稳':'◐','疲惫':'☁︎'};
   const icon=symbol=>'<span class="dc-icon" aria-hidden="true">'+(symbol??'·')+'</span>';
   const devices=['手机','电脑','大我B751c','大我B1051c'];
@@ -83,7 +83,7 @@
   let selectedDate=dateKey(new Date());
   dateInput.value=selectedDate;
   function record() {
-    if(!records.has(selectedDate)) records.set(selectedDate,{心情:[],精力:[],心情随记:'',精力说明:'',日记:'',语录:'',置顶语录:[],times:{},habits:{},scores:{}});
+    if(!records.has(selectedDate)) records.set(selectedDate,{心情:[],精力:[],心情随记:'',精力说明:'',日记:'',语录:'',置顶语录:[],times:{},habits:{},habitTimes:{},scores:{}});
     return records.get(selectedDate);
   }
   const quoteLines=value=>[...new Set(value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean))];
@@ -103,7 +103,7 @@
     const days=[...records.values()];
     root.querySelector('#dc-record-days').textContent=days.filter(day=>
       day.心情.length||day.精力.length||day.心情随记.trim()||day.精力说明.trim()||day.日记?.trim()||day.语录.trim()||
-      Object.keys(day.times).length||Object.values(day.habits).some(Boolean)||Object.keys(day.scores).length
+      Object.keys(day.times).length||Object.values(day.habitTimes??{}).some(Number.isFinite)||Object.values(day.habits).some(Boolean)||Object.keys(day.scores).length
     ).length;
     const phrases=[...new Set([...records.entries()].sort(([a],[b])=>b.localeCompare(a)).flatMap(([,day])=>day.置顶语录))];
     const slots=[[50,2,-9,24],[24,12,4,15],[57,23,8,20],[42,42,-6,28],[70,55,-12,18],[24,70,5,18],[62,82,7,25],[34,91,-4,15]];
@@ -120,7 +120,7 @@
   }
   const displayTime=minutes=>Math.floor(minutes/60)+' '+String(minutes%60).padStart(2,'0');
   function parseTime(value) {
-    const parts=/^(\d{1,2})\s+([0-5]\d)$/.exec(value);
+    const parts=/^(\d{1,2})\s+([0-5]?\d)$/.exec(value);
     if(!parts) return NaN;
     return Number(parts[1])*60+Number(parts[2]);
   }
@@ -151,7 +151,12 @@
       '<p class="dc-muted">在 Notion 添加「日记」文本属性后，刷新即可填写。</p>')+'</section>'+
       '<details class="dc-card dc-state dc-screen"><summary><h3>'+icon('❝')+'语录</h3><span class="dc-muted">一行一句</span></summary><textarea aria-label="语录" data-note="语录" placeholder="把想留住的话写在这里">'+escape(data.语录)+'</textarea><div id="dc-quote-buttons">'+quoteButtons(data)+'</div></details>'+
       '<section class="dc-card"><div class="dc-row"><h3>'+icon('✓')+'每日必做</h3><output id="dc-completed">'+Object.values(data.habits).filter(Boolean).length+' / '+habits.length+'</output></div>'+
-      '<div class="dc-items">'+(habits.map(name=>'<label class="dc-item"><span>'+itemName(name)+'</span><input type="checkbox" data-habit="'+escape(name)+'" '+(data.habits[name]?'checked':'')+'></label>').join('')||'<p class="dc-muted">还没有必做项目</p>')+'</div></section>'+
+      '<div class="dc-habit-grid">'+(habits.map(name=>{
+        const timed=habitTimeFields.includes(name);
+        const value=data.habitTimes?.[name];
+        return '<div class="dc-habit-row"><label class="dc-habit-check"><input type="checkbox" data-habit="'+escape(name)+'" '+(data.habits[name]?'checked':'')+'><span>'+itemName(name)+'</span></label>'+
+          (timed?'<input type="text" class="dc-habit-time" data-habit-time="'+escape(name)+'" aria-label="'+itemName(name)+'用时" maxlength="5" autocomplete="off" placeholder="例 1 20" value="'+(value==null?'':displayTime(value))+'">':'')+'</div>';
+      }).join('')||'<p class="dc-muted">还没有必做项目</p>')+'</div><small class="dc-muted">需要计时的事项可填写小时 分钟</small></section>'+
       '<section class="dc-card"><div class="dc-row"><h3>'+icon('☆')+'每日评分</h3><output id="dc-average" aria-live="polite">'+average(data)+'</output></div><div class="dc-items">'+
       (scores.map(name=>'<label class="dc-item"><span>'+itemName(name)+'</span><input type="number" inputmode="numeric" data-score="'+escape(name)+'" min="0" max="5" step="1" placeholder="—" value="'+(data.scores[name]??'')+'"></label>').join('')||'<p class="dc-muted">还没有评分项目</p>')+'</div></section>'+'</div>';
   }
@@ -230,7 +235,8 @@
   content.addEventListener('change',event=>{
     const field=event.target;
     const device=field.dataset.device;
-    if(!device) return;
+    const habitTime=field.dataset.habitTime;
+    if(!device&&!habitTime) return;
     const value=field.value.trim();
     const minutes=parseTime(value);
     if(value&&(!Number.isInteger(minutes)||minutes>1440)){
@@ -238,11 +244,13 @@
       status.textContent='请按「小时 分钟」填写，例如 1 34，分钟为 00–59。';
       return;
     }
-    const times=record().times;
-    if(value) times[device]=minutes; else delete times[device];
+    const data=record();
+    const times=habitTime?(data.habitTimes??={}):data.times;
+    const key=habitTime??device;
+    if(value) times[key]=minutes; else delete times[key];
     field.value=value?displayTime(minutes):'';
     field.removeAttribute('aria-invalid');
-    root.querySelector('#dc-total').textContent=total(times);
+    if(device) root.querySelector('#dc-total').textContent=total(times);
     updateHeader();
     status.textContent='点击保存写入 Notion';
   });
@@ -272,7 +280,7 @@
     finally{save.disabled=false;content.inert=false;root.querySelector('.dc-head nav').inert=false;}
   });
   api().then(({fields,records:saved})=>{
-    ({moods,energies,habits,scores}=fields);
+    ({moods,energies,habits,scores,habitTimeFields=[]}=fields);
     diaryEnabled=fields.diaryEnabled===true;
     for(const [date,data] of Object.entries(saved)) records.set(date,data);
     render();
