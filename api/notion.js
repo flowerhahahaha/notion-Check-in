@@ -1,4 +1,4 @@
-const deviceNames = ['手机', '电脑', '大我B751c', '大我B051c'];
+const deviceNames = ['手机', '电脑', '大我B751c', '大我B1051c'];
 const notes = ['心情随记', '精力说明', '语录'];
 const states = ['心情', '精力'];
 const lines = value => [...new Set(value.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
